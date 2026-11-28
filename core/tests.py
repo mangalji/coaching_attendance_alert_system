@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError
+import sys
 from django.test import SimpleTestCase, TestCase
 from django.contrib.auth import get_user_model
 from django.utils import timezone
@@ -865,3 +866,44 @@ class SecurityAuditFixesTests(TestCase):
                 os.environ.pop("FIELD_ENCRYPTION_KEY", None)
                 warnings = [w for w in run_checks() if w.id == "core.W001"]
         self.assertEqual(len(warnings), 1)
+
+
+class EnvironmentSwitchTests(SimpleTestCase):
+    """Exercises the real local/production switch end-to-end via subprocess, the way
+    .env actually controls it - not by mocking settings, since the whole point is that
+    manage.py/wsgi.py must read .env and pick a settings module before Django even
+    starts, which import-time settings overrides in-process can't faithfully test."""
+
+    def _run(self, env_overrides):
+        import subprocess
+        env = dict(os.environ)
+        for k in ("DJANGO_SETTINGS_MODULE", "DJANGO_DEBUG", "SSL", "DJANGO_SECRET_KEY"):
+            env.pop(k, None)
+        env.update(env_overrides)
+        return subprocess.run(
+            [sys.executable, "manage.py", "check"],
+            cwd=str(Path(__file__).resolve().parent.parent),
+            env=env, capture_output=True, text=True, timeout=30,
+        )
+
+    def test_default_with_no_settings_module_set_is_local_debug_true(self):
+        result = self._run({})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("LOCAL (DEBUG=True)", result.stdout + result.stderr)
+
+    def test_production_without_real_secret_key_refuses_to_start(self):
+        # Force an explicit empty value rather than merely omitting the var, so this
+        # doesn't depend on whether the ambient .env happens to define one.
+        result = self._run({"DJANGO_SETTINGS_MODULE": "config.settings.production", "DJANGO_SECRET_KEY": ""})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Set a real DJANGO_SECRET_KEY", result.stdout + result.stderr)
+
+    def test_production_with_real_secret_key_and_ssl_starts_cleanly(self):
+        result = self._run({
+            "DJANGO_SETTINGS_MODULE": "config.settings.production",
+            "DJANGO_SECRET_KEY": "a-sufficiently-long-random-production-secret-key-value",
+            "SSL": "True",
+            "FIELD_ENCRYPTION_KEY": "x" * 44,
+        })
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("LOCAL (DEBUG=True)", result.stdout + result.stderr)

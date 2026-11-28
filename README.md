@@ -40,7 +40,7 @@ python manage.py runserver
 1. Obtain Meta Cloud API credentials and an approved template named as `WHATSAPP_TEMPLATE_NAME`. The supplied template uses student name, batch, class date, and institute name parameters.
 2. Obtain opt-in consent and configure guardian name, E.164 phone number, and WhatsApp opt-in on each student record.
 3. Set credentials in .env, enable WhatsApp in Institute Settings.
-4. Run `python manage.py process_alerts` every 1-5 minutes via an **external scheduler** (cron / Task Scheduler), or keep one worker alive with `python manage.py process_alerts --loop --interval 60` (this is what `docker-compose.yml` does). It queues finalized absences after the configured delay and sends due alerts.
+4. Run `python manage.py process_alerts` every 10 minutes via an **external scheduler** (cron / Task Scheduler), or keep one worker alive with `python manage.py process_alerts --loop --interval 600` (this is what `docker-compose.yml` does - `--interval` is in seconds). It queues finalized absences after the configured delay (**Institute Settings → alert delay**, default 10 minutes) and sends due alerts. The two numbers are independent: the delay controls how long after finalizing a class before an absence is eligible to send, and `--interval` controls how often the worker checks for anything that's become due - keep them matched to roughly the same value (both 10 minutes here) if you want a predictable "about 10 minutes after finalizing" alert.
 5. Alert status is visible in **Follow-ups** as Pending, Sent, Needs review, or Cancelled. Failed sends retry automatically (after 5 and 30 minutes, 3 attempts); admins and teachers can **Retry alert** from Follow-ups. For delivered/read receipts, set `WHATSAPP_VERIFY_TOKEN` and `WHATSAPP_APP_SECRET` and register `PUBLIC_BASE_URL/webhooks/whatsapp/` as the webhook callback in Meta (subscribe to *messages*).
 
 Administrators can also maintain the WhatsApp access token, phone number ID, template, language, and Graph API version in **Institute Settings → WhatsApp integration**. The access token is encrypted at rest; set `FIELD_ENCRYPTION_KEY` in production so it remains independent of the Django secret key.
@@ -51,12 +51,22 @@ Administrators can also maintain the WhatsApp access token, phone number ID, tem
 - **Student**: own schedule, attendance history and attendance percentage.
 - Everyone: email-OTP sign-in per portal and self-service *Forgot password*.
 
+## Switching between localhost and a real deployment
+Everything environment-specific is controlled by two lines in `.env` - nothing in the code needs to change:
+```
+DJANGO_SETTINGS_MODULE=config.settings.local       # localhost: DEBUG on, HTTP is fine
+# DJANGO_SETTINGS_MODULE=config.settings.production  # a real deployment: DEBUG off
+SSL=True   # only read by config.settings.production: HTTPS redirect, Secure cookies, HSTS
+```
+`config/settings/local.py` and `config/settings/production.py` both build on the shared `config/settings/base.py`. `manage.py` and `config/wsgi.py` read `.env` before anything else, so this one switch is all that's needed - `python manage.py runserver` with `.local` works on plain `http://localhost:8000` with no SMTP setup (OTP/invite emails print to the console); point the same `.env` at `.production` for gunicorn/Docker. Switching to `.production` requires a real `DJANGO_SECRET_KEY` (not the placeholder) - it refuses to start without one.
+
 ## Docker (one stack per institute)
-Copy `.env.example` to `.env`, point `DATABASE_URL` at PostgreSQL/MySQL, then `docker compose up -d`; run `docker compose exec web python manage.py setup_institute` once.
+Copy `.env.example` to `.env`, set `DJANGO_SETTINGS_MODULE=config.settings.production` and `SSL` as above, point `DATABASE_URL` at PostgreSQL/MySQL, then `docker compose up -d`; run `docker compose exec web python manage.py setup_institute` once. The image's own build step always collects static files against production settings, so this works correctly regardless of what `.env` is mounted at container start.
 
 ## Production deployment
-- Set `DJANGO_DEBUG=False`, secure `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, a database connection, and HTTPS.
-- Run `python manage.py migrate`, `python manage.py collectstatic --noinput` and `gunicorn config.wsgi:application`.
+- In `.env`: `DJANGO_SETTINGS_MODULE=config.settings.production`, `SSL=True` (once HTTPS is actually in place), a real `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, and a real database (`DATABASE_URL`).
+- Behind a reverse proxy/load balancer that terminates TLS itself, also set `SECURE_PROXY_SSL_HEADER=True` and `NUM_PROXIES` to the number of proxies in front of the app.
+- Run `python manage.py migrate`, `python manage.py collectstatic --noinput` and `gunicorn config.wsgi:application` (the Dockerfile/compose setup already does all three).
 - Use a reliable always-on host or managed scheduled job for alerts. Free sleeping instances are unsuitable for guaranteed notification delivery.
 - Configure HTTPS before using PWA installation on real phones.
 - Back up the database, restrict admin access, set retention policies and capture guardian consent.
@@ -88,11 +98,11 @@ This is intentionally a configurable single-institute deployment: branding and b
 For larger deployments, add bulk student import, monitored background workers, and an automated backup policy.
 
 ## Production checklist
-1. `.env`: `DJANGO_DEBUG=False`, a long random `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS=your.domain`, `CSRF_TRUSTED_ORIGINS=https://your.domain`, `PUBLIC_BASE_URL=https://your.domain`.
-2. Serve over HTTPS only (cookies are `Secure`). Behind a proxy set `SECURE_PROXY_SSL_HEADER=True`, `FORCE_HTTPS=True` and `NUM_PROXIES=1` (otherwise login throttling sees only the proxy's IP).
-3. Use PostgreSQL/MySQL (`DATABASE_URL`) and back it up. Set `FIELD_ENCRYPTION_KEY` (changing `DJANGO_SECRET_KEY` without it would make the stored WhatsApp token unreadable).
+1. `.env`: `DJANGO_SETTINGS_MODULE=config.settings.production`, `SSL=True`, a long random `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS=your.domain`, `CSRF_TRUSTED_ORIGINS=https://your.domain`, `PUBLIC_BASE_URL=https://your.domain`.
+2. Serve over HTTPS only - `SSL=True` already makes cookies `Secure` and redirects HTTP to HTTPS. Behind a proxy that terminates TLS itself, also set `SECURE_PROXY_SSL_HEADER=True` and `NUM_PROXIES=1` (otherwise login throttling sees only the proxy's IP).
+3. Use PostgreSQL/MySQL (`DATABASE_URL`) and back it up. Set `FIELD_ENCRYPTION_KEY` (changing `DJANGO_SECRET_KEY` without it would make the stored WhatsApp token unreadable; `check --deploy` warns if this is missing).
 4. Configure real SMTP (`EMAIL_*`): OTP, invitations and password resets are all emailed.
-5. Run `python manage.py collectstatic --noinput` **with the same `DJANGO_DEBUG` value the app will run with** (mixing them is a known gotcha: the app falls back to unhashed/stale static files rather than crashing, but will warn in logs). Then `migrate`, `setup_institute`, and `python manage.py check --deploy`.
+5. Run `python manage.py collectstatic --noinput` (the Docker image already does this at build time against production settings), then `migrate`, `setup_institute`, and `python manage.py check --deploy`.
 6. Keep one alert worker running (`process_alerts --loop`); it also purges expired OTP/throttle/invite rows.
 7. `/admin/` is disabled unless `DJANGO_ADMIN_ENABLED=True`. Errors are logged to stdout (`LOG_LEVEL`).
 

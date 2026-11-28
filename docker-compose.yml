@@ -1,4 +1,6 @@
-# One stack per institute. Use PostgreSQL/MySQL (DATABASE_URL) in .env so web and alerts share data.
+# One stack per institute. Set DJANGO_SETTINGS_MODULE=config.settings.production and SSL
+# in .env (same two switches used to flip between localhost and a real deployment), and
+# use PostgreSQL/MySQL (DATABASE_URL) in .env so web and alerts share data.
 # Copy .env.example to .env, edit it, then `docker compose up -d`.
 services:
   web:
@@ -8,5 +10,5 @@ services:
   alerts:
     build: .
     env_file: .env
-    command: python manage.py process_alerts --loop --interval 60
+    command: python manage.py process_alerts --loop --interval 600
     depends_on: [web]
