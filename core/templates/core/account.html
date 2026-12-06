@@ -2,44 +2,82 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#4f46e5" />
     <meta name="referrer" content="same-origin" />
+    <link rel="icon" href="{% static 'core/icon.svg' %}" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="{% static 'core/app.css' %}" />
-    <title>{{ title }}</title>
+    <title>{{ title }} · {{ institute.name|default:'Coaching Portal' }}</title>
   </head>
   <body class="loginbg">
-    <main class="card" style="width: min(92vw, 850px); padding: 32px">
-      <p class="muted">{{ institute.name|default:'Coaching Portal' }}</p>
-      <h1>{{ title }}</h1>
-      {% if messages %}{% for message in messages %}<p class="notice {{ message.tags }}">{{ message }}</p>{% endfor %}{% endif %}
+    {% if messages %}
+    <div class="messages" role="status">
+      {% for message in messages %}<p class="notice {{ message.tags }}">{{ message }}</p>{% endfor %}
+    </div>
+    {% endif %}
+    <main class="card login-card" style="width: min(92vw, 460px); padding: 38px 34px">
+      <div style="text-align: center">
+        <span class="brand-mark" style="display: inline-grid; margin-bottom: 14px">🎓</span>
+        <p class="muted" style="margin: 0 0 4px">{{ institute.name|default:'Coaching Portal' }}</p>
+        <h1>{{ title }}</h1>
+      </div>
+
       {% if notice %}<p class="notice success">{{ notice }}</p>{% endif %}
-      {% if error %}
-      <p class="notice error">{{ error }}</p>
-      {% endif %}
-{% if landing %}
-      <div class="cards">
-        <a class="card action" href="{% url 'portal_login' 'admin' %}"
-          ><h2>Admin Login</h2>
-          Manage your institute</a
-        ><a class="card action" href="{% url 'portal_login' 'teacher' %}"
-          ><h2>Teacher Login</h2>
-          Classes and attendance</a
-        ><a class="card action" href="{% url 'portal_login' 'student' %}"
-          ><h2>Student Login</h2>
-          Your classes and progress</a
-        >
+      {% if error %}<p class="notice error">{{ error }}</p>{% endif %}
+
+      {% if landing %}
+      <div class="portal-list stagger">
+        <a class="card action portal-option" href="{% url 'portal_login' 'admin' %}">
+          <span class="portal-icon">🛡️</span>
+          <span class="portal-copy">
+            <strong>Admin Login</strong>
+            <span class="muted">Manage your institute</span>
+          </span>
+          <span class="portal-arrow">→</span>
+        </a>
+        <a class="card action portal-option" href="{% url 'portal_login' 'teacher' %}">
+          <span class="portal-icon">📘</span>
+          <span class="portal-copy">
+            <strong>Teacher Login</strong>
+            <span class="muted">Classes and attendance</span>
+          </span>
+          <span class="portal-arrow">→</span>
+        </a>
+        <a class="card action portal-option" href="{% url 'portal_login' 'student' %}">
+          <span class="portal-icon">🎒</span>
+          <span class="portal-copy">
+            <strong>Student Login</strong>
+            <span class="muted">Your classes and progress</span>
+          </span>
+          <span class="portal-arrow">→</span>
+        </a>
       </div>
       {% endif %}
-{% if form %}
-      <form method="post">
-        {% csrf_token %}{{ form.as_p }}<button class="primary wide">
-          Continue
-        </button>
+
+      {% if form %}
+      <form method="post" style="margin-top: 10px">
+        {% csrf_token %}{{ form.as_p }}
+        <button class="primary wide" type="submit">Continue</button>
       </form>
+      {% if title|slice:"-5:" == "login" %}
+      <p style="text-align: center; margin-top: 4px">
+        <a href="{% url 'forgot_password' %}">Forgot your password?</a>
+      </p>
       {% endif %}
-{% if not landing %}
-      <p><a href="{% url 'home' %}">Back to portal selection</a></p>
+      {% endif %}
+
+      {% if not landing %}
+      <p style="text-align: center; margin-top: 14px">
+        <a href="{% url 'home' %}">&larr; Back to portal selection</a>
+      </p>
       {% endif %}
     </main>
+    <script src="{% static 'core/app.js' %}" defer></script>
   </body>
 </html>

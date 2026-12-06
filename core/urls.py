@@ -24,6 +24,7 @@ urlpatterns = [
     path("followups/<int:pk>/update/", views.update_followup, name="update_followup"),
     path("followups/<int:pk>/retry-alert/", views.retry_followup_alert, name="retry_alert"),
     path("webhooks/whatsapp/", views.whatsapp_webhook, name="whatsapp_webhook"),
+    path("internal/trigger-alerts/", views.trigger_alerts, name="trigger_alerts"),
     path("forgot-password/", accounts.forgot_password, name="forgot_password"),
     path("reset/<str:uidb64>/<str:token>/", accounts.reset_password, name="reset_password"),
     path("reports/", views.reports, name="reports"),

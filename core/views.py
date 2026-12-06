@@ -30,8 +30,10 @@ from django.views.decorators.csrf import csrf_exempt
 from .services import (
     IMPORT_TEMPLATE_CSV,
     apply_delivery_receipt,
-    bulk_import_students,
     attendance_summary,
+    bulk_import_students,
+    dispatch_pending_notifications,
+    purge_expired,
     retry_alert,
     save_attendance,
     save_batch_with_subjects,
@@ -402,8 +404,8 @@ def manifest(request):
             "short_name": "Coaching",
             "start_url": "/",
             "display": "standalone",
-            "background_color": "#f7f9ff",
-            "theme_color": "#2256d9",
+            "background_color": "#f3f5fb",
+            "theme_color": "#4f46e5",
             "icons": [
                 {
                     "src": "/static/core/icon.svg",
@@ -499,6 +501,26 @@ def delete_item(request, kind, pk):
     else:
         messages.success(request, f"{kind.title()} deleted.")
     return redirect(destination)
+
+
+@csrf_exempt
+@require_POST
+def trigger_alerts(request):
+    """HTTP alternative to `process_alerts --loop`, for hosts with no free always-on
+    worker (e.g. Render's free tier). A free external scheduler - cron-job.org - calls
+    this every 10 minutes instead of a worker process running inside the host.
+
+    Disabled unless ALERTS_TRIGGER_TOKEN is set in .env, and even then only responds to
+    a request carrying that exact token: this must never be reachable by a stranger who
+    just finds the URL, since anyone who could call it for free could also spam guardian
+    phone numbers with WhatsApp messages.
+    """
+    token = settings.ALERTS_TRIGGER_TOKEN
+    if not token or not hmac.compare_digest(request.headers.get("X-Alert-Token", ""), token):
+        return HttpResponseForbidden()
+    purge_expired()
+    result = dispatch_pending_notifications()
+    return JsonResponse(result)
 
 
 @csrf_exempt

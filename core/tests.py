@@ -907,3 +907,33 @@ class EnvironmentSwitchTests(SimpleTestCase):
         })
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn("LOCAL (DEBUG=True)", result.stdout + result.stderr)
+
+
+class TriggerAlertsEndpointTests(TestCase):
+    """The free-hosting alternative to `process_alerts --loop`."""
+
+    def test_disabled_by_default_without_a_token_configured(self):
+        with override_settings(ALERTS_TRIGGER_TOKEN=""):
+            r = self.client.post("/internal/trigger-alerts/", HTTP_X_ALERT_TOKEN="anything")
+        self.assertEqual(r.status_code, 403)
+
+    def test_wrong_token_is_rejected(self):
+        with override_settings(ALERTS_TRIGGER_TOKEN="right-token"):
+            r = self.client.post("/internal/trigger-alerts/", HTTP_X_ALERT_TOKEN="wrong-token")
+        self.assertEqual(r.status_code, 403)
+
+    def test_get_is_rejected_even_with_a_valid_token(self):
+        with override_settings(ALERTS_TRIGGER_TOKEN="right-token"):
+            r = self.client.get("/internal/trigger-alerts/", HTTP_X_ALERT_TOKEN="right-token")
+        self.assertEqual(r.status_code, 405)
+
+    def test_correct_token_runs_dispatch_and_purge(self):
+        with override_settings(ALERTS_TRIGGER_TOKEN="right-token"):
+            with patch("core.views.dispatch_pending_notifications") as dispatch, \
+                 patch("core.views.purge_expired") as purge:
+                dispatch.return_value = {"sent": 0, "failed": 0}
+                r = self.client.post("/internal/trigger-alerts/", HTTP_X_ALERT_TOKEN="right-token")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json(), {"sent": 0, "failed": 0})
+        dispatch.assert_called_once()
+        purge.assert_called_once()

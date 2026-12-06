@@ -280,6 +280,8 @@ def invite(request):
 
     if selected not in ("student", "teacher", "admin"):
         selected = "student"
+    student_mode = selected == "student"
+    title = "Add Student" if student_mode else "Add Team Member — invite a teacher or administrator"
 
     form = InviteForm(request.POST or None, initial={"role": selected})
     if request.method == "POST" and form.is_valid():
@@ -321,7 +323,7 @@ def invite(request):
             return render(
                 request,
                 "core/manage_form.html",
-                {"form": form, "title": "Add User", "invite_form": True, "role": "admin",
+                {"form": form, "title": title, "invite_form": True, "role": "admin",
                  "institute": Institute.objects.first()},
             )
         try:
@@ -342,7 +344,7 @@ def invite(request):
         "core/manage_form.html",
         {
             "form": form,
-            "title": "Add User — invite teacher or student",
+            "title": title,
             "invite_form": True,
             "role": "admin",
             "institute": Institute.objects.first(),

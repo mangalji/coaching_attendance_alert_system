@@ -8,4 +8,7 @@ COPY . .
 # whatever .env is mounted at runtime - this is what generates WhiteNoise's manifest,
 # and it must match the storage backend the running container will actually use.
 RUN DJANGO_SECRET_KEY=build DJANGO_SETTINGS_MODULE=config.settings.production python manage.py collectstatic --noinput
-CMD ["sh", "-c", "python manage.py migrate --noinput && gunicorn config.wsgi:application -b 0.0.0.0:8000 --workers 3"]
+RUN chmod +x docker-entrypoint.sh
+# The web service's command. The alerts worker (docker-compose.yml) overrides this
+# with its own `command:` and never runs this entrypoint.
+CMD ["./docker-entrypoint.sh"]

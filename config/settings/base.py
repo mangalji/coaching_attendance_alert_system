@@ -114,6 +114,10 @@ DEFAULT_COUNTRY_CODE = os.getenv("DEFAULT_COUNTRY_CODE", "91")
 # Meta webhook (delivery receipts)
 WHATSAPP_VERIFY_TOKEN = os.getenv("WHATSAPP_VERIFY_TOKEN", "")
 WHATSAPP_APP_SECRET = os.getenv("WHATSAPP_APP_SECRET", "")
+# Set this to enable POST /internal/trigger-alerts/ - an HTTP alternative to running
+# `process_alerts --loop`, for hosts with no free always-on worker process. Leave unset
+# to keep the endpoint disabled (it always 403s without a token configured).
+ALERTS_TRIGGER_TOKEN = os.getenv("ALERTS_TRIGGER_TOKEN", "")
 
 # Errors must be visible in server logs (container stdout / journald) in every environment.
 LOGGING = {
