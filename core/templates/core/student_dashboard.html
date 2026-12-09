@@ -2,7 +2,7 @@
 {% block title %}My attendance{% endblock %}
 {% block content %}
 <h1>Welcome, {{ user.first_name }}</h1>
-{% if student %}
+{% if student %}<p><a href="{% url 'student_detail' student.pk %}">My details &amp; Student Attendance Summary</a></p>
 <p>Roll number: {{ student.roll_number }}</p>
 <div class="stats">
   <div class="card">

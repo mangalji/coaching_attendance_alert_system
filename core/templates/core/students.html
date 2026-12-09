@@ -34,7 +34,7 @@
         <tr>
           <td>{{ s.roll_number }}</td>
           <td>
-            <strong>{{ s.name }}</strong>{% if role == 'admin' %}<br /><a
+            <strong><a href="{% url 'student_detail' s.pk %}">{{ s.name }}</a></strong>{% if role == 'admin' %}<br /><a
               class="text-action"
               href="{% url 'manage_edit' 'student' s.pk %}"
               >Edit profile</a

@@ -1,6 +1,6 @@
 from django.urls import path
 from django.contrib.auth import views as auth_views
-from . import views, accounts
+from . import views, accounts, reporting
 
 urlpatterns = [
     path("", accounts.landing, name="home"),
@@ -27,7 +27,8 @@ urlpatterns = [
     path("internal/trigger-alerts/", views.trigger_alerts, name="trigger_alerts"),
     path("forgot-password/", accounts.forgot_password, name="forgot_password"),
     path("reset/<str:uidb64>/<str:token>/", accounts.reset_password, name="reset_password"),
-    path("reports/", views.reports, name="reports"),
+    path("reports/", reporting.reports, name="reports"),
+    path("students/<int:pk>/", reporting.student_detail, name="student_detail"),
     path("settings/", views.settings_page, name="settings"),
     path("manifest.webmanifest", views.manifest, name="manifest"),
 ]

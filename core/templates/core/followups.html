@@ -23,7 +23,7 @@
   {% with alert=f.attendance.guardianalert student=f.attendance.student %}
   <article class="card">
     <div class="heading">
-      <h2>{{ student.name }}</h2>
+      <h2><a href="{% url 'student_detail' student.pk %}">{{ student.name }}</a></h2>
       <span
         class="tag {% if f.status == 'resolved' %}green{% elif f.status == 'pending' %}amber{% endif %}"
         >{{ f.get_status_display }}</span

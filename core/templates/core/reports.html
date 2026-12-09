@@ -1,142 +1,42 @@
-{% extends 'core/base.html' %}
-{% block title %}Reports{% endblock %}
+{% extends 'core/base.html' %}{% load static %}
+{% block title %}{% if student %}{{ student.name }}{% else %}Attendance reports{% endif %}{% endblock %}
 {% block content %}
-  <div class="heading">
-    <div>
-      <h1>Attendance reports</h1>
-      <p class="muted">
-        Filter records, review trends, or download the exact result set.
-      </p>
-    </div>
-  </div>
-
-  <section class="card filter-card">
-    <form method="get" class="report-filters">
-      <label>
-        Batch
-        <select name="batch">
-          <option value="">All batches</option>
-          {% for batch in batches %}
-            <option value="{{ batch.pk }}" {% if request.GET.batch == batch.pk|stringformat:'s' %}selected{% endif %}>
-              {{ batch.name }}
-            </option>
-          {% endfor %}
-        </select>
-      </label>
-
-      <label>
-        Status
-        <select name="status">
-          <option value="">All statuses</option>
-          {% for key, label in statuses %}
-            <option value="{{ key }}" {% if request.GET.status == key %}selected{% endif %}>
-              {{ label }}
-            </option>
-          {% endfor %}
-        </select>
-      </label>
-
-      <label>
-        From
-        <input type="date" name="from" value="{{ request.GET.from }}">
-      </label>
-
-      <label>
-        To
-        <input type="date" name="to" value="{{ request.GET.to }}">
-      </label>
-
-      <div class="filter-actions">
-        <button class="secondary">Apply filters</button>
-        <button class="primary" name="format" value="csv">Download CSV</button>
-        <button class="secondary" name="format" value="summary_csv">Student summary CSV</button>
-      </div>
-    </form>
-  </section>
-
-  <div class="stats report-stats">
-    {% for count in counts %}
-      <div class="card">
-        <small>{{ count.status|title }}</small>
-        <strong>{{ count.total }}</strong>
-      </div>
-    {% empty %}
-      <div class="card">
-        <small>Matching records</small>
-        <strong>0</strong>
-      </div>
-    {% endfor %}
-  </div>
-
-  <section class="card">
-    <div class="heading">
-      <h2>Attendance by student</h2>
-      <span class="tag">Overall {% if summary.percentage is None %}—{% else %}{{ summary.percentage }}%{% endif %}</span>
-    </div>
-    <div class="tablewrap">
-      <table>
-        <thead>
-          <tr><th>Student</th><th>Present</th><th>Late</th><th>Absent</th><th>Excused</th><th>Attendance</th></tr>
-        </thead>
-        <tbody>
-          {% for r in student_rows %}
-          <tr>
-            <td>{{ r.student__name }}<br><small>{{ r.student__roll_number }}</small></td>
-            <td>{{ r.present }}</td><td>{{ r.late }}</td><td>{{ r.absent }}</td><td>{{ r.excused }}</td>
-            <td><span class="tag {% if r.percentage is not None and r.percentage < 75 %}danger{% elif r.percentage is not None %}green{% endif %}">{% if r.percentage is None %}—{% else %}{{ r.percentage }}%{% endif %}</span></td>
-          </tr>
-          {% empty %}
-          <tr><td colspan="6" class="empty">No records match these filters.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% include "core/_pagination.html" %}
-    <p class="muted"><small>Attendance % counts present and late; excused classes are excluded. Below 75% is highlighted.</small></p>
-  </section>
-
-  <section class="card">
-    <div class="heading">
-      <h2>Matching attendance records</h2>
-      <span class="tag">Latest 300 shown</span>
-    </div>
-
-    <div class="tablewrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Student</th>
-            <th>Batch &amp; subject</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for attendance in records %}
-            <tr>
-              <td>{{ attendance.session.starts_at|date:'d M Y, h:i A' }}</td>
-              <td>
-                {{ attendance.student.name }}
-                <br>
-                <small>{{ attendance.student.roll_number }}</small>
-              </td>
-              <td>
-                {{ attendance.session.batch.name }} ·
-                {{ attendance.session.subject.name|default:"General" }}
-              </td>
-              <td>
-                <span class="tag {% if attendance.status == 'present' %}green{% elif attendance.status == 'absent' %}danger{% else %}amber{% endif %}">
-                  {{ attendance.get_status_display }}
-                </span>
-              </td>
-            </tr>
-          {% empty %}
-            <tr>
-              <td colspan="4" class="empty">No records match these filters.</td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </section>
+<link rel="stylesheet" href="{% static 'core/reporting.css' %}">
+<div class="indigo-reports">
+{% if student %}
+<h1>{{ student.name }}</h1><p class="muted">Student details · {{ student.roll_number }}</p>
+<section class="card profile-grid">
+<div><small>Joining date</small><p>{{ student.joining_date|default:'Not recorded — administrator can update this' }}</p></div>
+<div><small>Status</small><p>{{ student.active|yesno:'Active,Inactive' }}</p></div>
+<div><small>Email</small><p>{{ student.user.email|default:'No linked login' }}</p></div>
+<div><small>Guardian</small><p>{{ student.guardian_name|default:'Not recorded' }}</p></div>
+<div><small>Guardian phone</small><p>{{ student.guardian_phone|default:'Not recorded' }}</p></div>
+<div><small>WhatsApp consent</small><p>{{ student.guardian_whatsapp_opt_in|yesno:'Yes,No' }}</p></div>
+<div><small>Batches visible to you</small><p>{% for batch in visible_student_batches %}{{ batch.name }}{% if not forloop.last %}, {% endif %}{% empty %}None{% endfor %}</p></div>
+{% if role == 'admin' %}<a href="{% url 'manage_edit' 'student' student.pk %}">Edit student details</a>{% endif %}
+</section>
+{% else %}<h1>Attendance reports</h1><p class="muted">Review finalized attendance, choose a student and download your report.</p>{% endif %}
+<details id="attendance-summary" {% if not student or request.GET %}open{% endif %}>
+<summary>Student Attendance Summary</summary>
+{{ joining_dates|json_script:"joining-dates" }}
+<form method="get" class="card report-form" id="report-filters" data-earliest="{{ earliest_date }}">
+{{ filter_form.non_field_errors }}
+<div class="report-fields">
+{% for field in filter_form %}{% if field.is_hidden %}{{ field }}{{ field.errors }}{% else %}<div class="report-field" data-field="{{ field.name }}">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endif %}{% endfor %}
+</div>
+<p class="muted">Default: current month to today. History: 365 dates including today. Dates before a recorded joining date are excluded.</p>
+<div class="report-actions"><button class="primary" type="submit">Apply filters</button><a class="secondary" href="{% if student %}{% url 'student_detail' student.pk %}{% else %}{% url 'reports' %}{% endif %}">Reset</a><button class="secondary" type="button" id="download-report">Download Report</button></div>
+<noscript><p>Download Report: <button name="format" value="pdf">PDF</button> <button name="format" value="csv">CSV</button></p></noscript>
+<dialog id="report-format" aria-labelledby="export-title"><h2 id="export-title">Download Report</h2><p>Choose a format. Includes all students matching these filters, across all pages.</p><div class="report-actions"><button type="submit" name="format" value="pdf" class="primary">PDF</button><button type="submit" name="format" value="csv" class="secondary">CSV</button><button type="button" id="close-export">Cancel</button></div></dialog>
+</form>
+{% if valid_filters %}
+<div class="stats">{% for count in counts %}<div class="card"><small>{{ count.status|title }}</small><strong>{{ count.total }}</strong></div>{% empty %}<div class="card">No finalized attendance for these filters.</div>{% endfor %}</div>
+<section class="card"><div class="heading"><h2>Attendance by student</h2><span class="tag">Overall {{ summary.percentage|default_if_none:'—' }}{% if summary.percentage != None %}%{% endif %}</span></div>
+<div class="tablewrap"><table><thead><tr><th>Student</th><th>Present</th><th>Late</th><th>Absent</th><th>Excused</th><th>Attendance</th></tr></thead><tbody>
+{% for row in student_rows %}<tr><td><a href="{{ row.detail_url }}">{{ row.student__name }}</a><br><small>{{ row.student__roll_number }}</small></td><td>{{ row.present }}</td><td>{{ row.late }}</td><td>{{ row.absent }}</td><td>{{ row.excused }}</td><td><span class="tag {% if row.percentage != None and row.percentage < 75 %}danger{% else %}green{% endif %}">{{ row.percentage|default_if_none:'—' }}{% if row.percentage != None %}%{% endif %}</span></td></tr>{% empty %}<tr><td colspan="6">No attendance records for these filters.</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="muted">Present and late count toward attendance. Excused classes are excluded. Counts are class attendance entries, not unique students.</p>
+{% if page_obj.has_other_pages %}<nav class="report-actions" aria-label="Report pages">{% if page_obj.has_previous %}<a href="?{{ filter_query }}&page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}<span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>{% if page_obj.has_next %}<a href="?{{ filter_query }}&page={{ page_obj.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
+</section>{% endif %}
+</details></div><script src="{% static 'core/reporting.js' %}" defer></script>
 {% endblock %}

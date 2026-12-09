@@ -1,5 +1,6 @@
 from django.db import models
 from django.conf import settings
+from django.utils import timezone
 from django.core.validators import MaxValueValidator, MinValueValidator
 
 
@@ -73,6 +74,7 @@ class Subject(models.Model):
 
 
 class Student(models.Model):
+    joining_date = models.DateField(null=True, blank=True, default=timezone.localdate)
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,

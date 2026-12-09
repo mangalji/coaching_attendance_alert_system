@@ -42,7 +42,7 @@
       <tbody>
         {% for student,status in rows %}
         <tr>
-          <td><strong>{{ student.name }}</strong></td>
+          <td><strong><a href="{% url 'student_detail' student.pk %}">{{ student.name }}</a></strong></td>
           <td>{{ student.roll_number }}</td>
           <td>
             <select class="status" name="status_{{ student.pk }}" required>

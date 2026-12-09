@@ -135,9 +135,15 @@ class StudentForm(forms.ModelForm):
     class Meta:
         model = Student
         fields = [
-            "name", "roll_number", "batches", "guardian_name", "guardian_phone",
+            "name", "roll_number", "joining_date", "batches", "guardian_name", "guardian_phone",
             "guardian_whatsapp_opt_in", "active",
         ]
+
+    def clean_joining_date(self):
+        value = self.cleaned_data.get("joining_date")
+        if value and value > timezone.localdate():
+            raise forms.ValidationError("Joining date cannot be in the future.")
+        return value
 
     def clean_roll_number(self):
         return self.cleaned_data["roll_number"].strip()
